@@ -1,0 +1,71 @@
+/**
+ * POST /api/kakao/webhook
+ *
+ * 안드로이드 봇이 단톡방 메시지 수신 시 호출.
+ * 인증: X-Bot-Token 헤더 (env BOT_WEBHOOK_TOKEN)
+ *
+ * 단건: { room, sender, content, sent_at? }
+ * 배치: { messages: [...] }
+ */
+
+import { NextResponse } from "next/server";
+import { queryOne, exec, execReturning } from "@/lib/db";
+
+interface IncomingMessage {
+  room: string;
+  sender: string;
+  content: string;
+  sent_at?: number;
+}
+
+export async function POST(req: Request) {
+  const token = req.headers.get("x-bot-token");
+  const expected = process.env.BOT_WEBHOOK_TOKEN;
+  if (!expected || token !== expected) {
+    return NextResponse.json({ error: "인증 실패" }, { status: 401 });
+  }
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "JSON 파싱 실패" }, { status: 400 });
+  }
+
+  const messages: IncomingMessage[] = Array.isArray(body.messages)
+    ? body.messages
+    : [body];
+
+  let saved = 0;
+  for (const m of messages) {
+    if (!m.room || !m.sender || !m.content) continue;
+    if (m.content.length > 5000) m.content = m.content.slice(0, 5000);
+
+    let room = await queryOne<{ id: number }>(
+      "SELECT id FROM kakao_room WHERE room_name = $1",
+      [m.room]
+    );
+    if (!room) {
+      room = await execReturning<{ id: number }>(
+        "INSERT INTO kakao_room (room_name, created_at) VALUES ($1, $2) RETURNING id",
+        [m.room, Date.now()]
+      );
+    }
+
+    await exec(
+      "INSERT INTO kakao_message (room_id, sender, content, sent_at, received_at) VALUES ($1, $2, $3, $4, $5)",
+      [room.id, m.sender, m.content, m.sent_at || Date.now(), Date.now()]
+    );
+    saved++;
+  }
+
+  return NextResponse.json({ ok: true, saved });
+}
+
+export async function GET(req: Request) {
+  const token = req.headers.get("x-bot-token");
+  if (token !== process.env.BOT_WEBHOOK_TOKEN) {
+    return NextResponse.json({ error: "인증 실패" }, { status: 401 });
+  }
+  return NextResponse.json({ ok: true, timestamp: Date.now() });
+}
