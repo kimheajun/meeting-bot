@@ -58,6 +58,20 @@ CREATE TABLE IF NOT EXISTS meeting_minutes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_minutes_room_week ON meeting_minutes(room_id, week_start);
+
+-- 일일 요약 로그
+CREATE TABLE IF NOT EXISTS summary_log (
+  id BIGSERIAL PRIMARY KEY,
+  period TEXT NOT NULL,         -- 'morning' | 'evening' | 'manual'
+  window_start BIGINT NOT NULL,
+  window_end BIGINT NOT NULL,
+  msg_count INTEGER NOT NULL,
+  summary_md TEXT,
+  telegram_msg_id BIGINT,
+  created_at BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_summary_created ON summary_log(created_at);
 `;
 
 export async function ensureMigrated() {

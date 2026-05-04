@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/daily-summary?period=morning",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/daily-summary?period=evening",
+      "schedule": "0 13 * * *"
+    }
+  ]
+}
