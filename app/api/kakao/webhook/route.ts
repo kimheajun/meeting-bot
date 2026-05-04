@@ -10,6 +10,8 @@
 
 import { NextResponse } from "next/server";
 import { queryOne, exec, execReturning } from "@/lib/db";
+import { detectUrgency } from "@/lib/urgency";
+import { sendTelegram } from "@/lib/telegram";
 
 interface IncomingMessage {
   room: string;
@@ -57,6 +59,22 @@ export async function POST(req: Request) {
       [room.id, m.sender, m.content, m.sent_at || Date.now(), Date.now()]
     );
     saved++;
+
+    // 긴급 메시지 판정 + 즉시 텔레그램 발송 (단건만)
+    if (messages.length === 1) {
+      try {
+        const u = await detectUrgency(m.room, m.sender, m.content);
+        if (u.urgent) {
+          const t = new Date(m.sent_at || Date.now()).toLocaleTimeString("ko-KR", {
+            hour: "2-digit", minute: "2-digit", hour12: false,
+          });
+          const alert = `🚨 긴급 메시지\n\n[${m.room}] ${t}\n${m.sender}: ${m.content}\n\n📌 사유: ${u.reason}`;
+          await sendTelegram(alert);
+        }
+      } catch (e) {
+        console.error("[urgency] 판정/알림 실패:", e);
+      }
+    }
   }
 
   return NextResponse.json({ ok: true, saved });

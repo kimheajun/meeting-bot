@@ -73,6 +73,9 @@ export async function summarize(
   const client = new Anthropic({ apiKey });
   const model = process.env.ANTHROPIC_MODEL || "claude-opus-4-7";
 
+  // 회의 방 (env로 변경 가능, 기본값 "부학당화이팅")
+  const meetingRoom = process.env.MEETING_ROOM_NAME || "부학당화이팅";
+
   const prompt = `다음은 한국 사업가 운영진의 카카오톡 단톡방 대화입니다. ${windowLabel}.
 
 ${formatted}
@@ -96,6 +99,12 @@ ${formatted}
 ## ⚠️ 이슈·우려
 - (논의된 문제, 리스크. 없으면 생략)
 
+## 📋 금요일 회의 안건 (방: "${meetingRoom}" 메시지 전용)
+- "${meetingRoom}" 방에서 나온 대화 중 **금요일 운영진 회의에서 다뤄야 할 주제**들을 안건 형식으로 정리
+- 형식: "안건 N — 제목 / 배경 1줄 / 결정 필요 사항 1줄"
+- 그 방 메시지가 없으면 "이 윈도우에 안건 후보 없음"
+- 이 섹션은 그 방 대화가 없어도 항상 포함 (헤더만이라도)
+
 ## 💬 그 외 핵심 대화 (선택)
 - (위에 안 들어가지만 운영진이 알아둘 만한 가벼운 이슈)
 
@@ -103,7 +112,8 @@ ${formatted}
 - 단순 인사·잡담은 제외
 - 구체 인용 사용 (누가 무슨 말을 했는지)
 - 단톡방이 여러 개면 각 방별로 묶어서
-- 1500자 이내로 압축
+- "${meetingRoom}" 방 메시지는 일반 정리 + 회의 안건 양쪽에 분류 가능 (의도)
+- 2000자 이내로 압축
 - 텔레그램 Markdown 호환 (* 만 사용, ** 굵게)
 - 이모지로 가독성 향상
 - 한국어`;
